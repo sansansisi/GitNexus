@@ -64,7 +64,14 @@ const emptyFileScope = (): ReadonlyMap<string, string> => new Map();
 const findTypeIdentifierChild = (node: SyntaxNode): SyntaxNode | null => {
   for (let i = 0; i < node.childCount; i++) {
     const child = node.child(i);
-    if (child && child.type === 'type_identifier') return child;
+    if (
+      child &&
+      (child.type === 'type_identifier' ||
+        child.type === 'identifier' ||
+        child.type === 'simple_identifier')
+    ) {
+      return child;
+    }
   }
   return null;
 };

@@ -11,6 +11,7 @@ export enum SupportedLanguages {
   Java = 'java',
   C = 'c',
   CPlusPlus = 'cpp',
+  ObjectiveC = 'objc',
   CSharp = 'csharp',
   Go = 'go',
   Ruby = 'ruby',

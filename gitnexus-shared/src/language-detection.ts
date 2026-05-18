@@ -33,6 +33,7 @@ const EXTENSION_MAP: Record<SupportedLanguages, readonly string[]> = {
   [SupportedLanguages.Java]: ['.java'],
   [SupportedLanguages.C]: ['.c'],
   [SupportedLanguages.CPlusPlus]: ['.cpp', '.cc', '.cxx', '.h', '.hpp', '.hxx', '.hh'],
+  [SupportedLanguages.ObjectiveC]: ['.m', '.mm', '.objc'],
   [SupportedLanguages.CSharp]: ['.cs'],
   [SupportedLanguages.Go]: ['.go'],
   [SupportedLanguages.Ruby]: ['.rb', '.rake', '.gemspec'],
@@ -56,15 +57,42 @@ for (const [lang, exts] of Object.entries(EXTENSION_MAP) as [
   }
 }
 
+const OBJECTIVE_C_HEADER_EXTENSIONS = new Set(['.h']);
+const OBJECTIVE_C_CONTENT_PATTERNS = [
+  /@(?:interface|implementation|protocol|property|class|selector|synthesize|dynamic|autoreleasepool|import)\b/,
+  /\b(?:IBOutlet|IBAction)\b/,
+  /\bNS_ASSUME_NONNULL_(?:BEGIN|END)\b/,
+  /^\s*[+-]\s*\(/m,
+  /^\s*#import\s+[<"]/m,
+  /\[[A-Za-z_]\w*\s+[A-Za-z_]\w*(?::|\])/m,
+] as const;
+
+const looksLikeObjectiveC = (content: string): boolean =>
+  OBJECTIVE_C_CONTENT_PATTERNS.some((pattern) => pattern.test(content));
+
 /**
  * Map file extension to SupportedLanguage enum.
- * Returns null if the file extension is not recognized.
+ * For ambiguous ObjC/ObjC++ extensions, callers may provide file contents to
+ * refine detection without changing existing path-only call sites.
  */
-export const getLanguageFromFilename = (filename: string): SupportedLanguages | null => {
+export const getLanguageFromFilename = (
+  filename: string,
+  content?: string,
+): SupportedLanguages | null => {
   // Fast path: check the extension map
   const lastDot = filename.lastIndexOf('.');
   if (lastDot >= 0) {
     const ext = filename.slice(lastDot).toLowerCase();
+    if (content !== undefined) {
+      if (OBJECTIVE_C_HEADER_EXTENSIONS.has(ext) && looksLikeObjectiveC(content)) {
+        return SupportedLanguages.ObjectiveC;
+      }
+      if (ext === '.mm') {
+        return looksLikeObjectiveC(content)
+          ? SupportedLanguages.ObjectiveC
+          : SupportedLanguages.CPlusPlus;
+      }
+    }
     const lang = extToLang.get(ext);
     if (lang !== undefined) return lang;
   }
@@ -91,6 +119,7 @@ const SYNTAX_MAP: Record<SupportedLanguages, string> = {
   [SupportedLanguages.Java]: 'java',
   [SupportedLanguages.C]: 'c',
   [SupportedLanguages.CPlusPlus]: 'cpp',
+  [SupportedLanguages.ObjectiveC]: 'objectivec',
   [SupportedLanguages.CSharp]: 'csharp',
   [SupportedLanguages.Go]: 'go',
   [SupportedLanguages.Ruby]: 'ruby',
@@ -137,8 +166,8 @@ const AUXILIARY_BASENAME_MAP: Record<string, string> = {
  * Covers all SupportedLanguages (code files) plus common non-code formats.
  * Returns 'text' for unrecognised files.
  */
-export const getSyntaxLanguageFromFilename = (filePath: string): string => {
-  const lang = getLanguageFromFilename(filePath);
+export const getSyntaxLanguageFromFilename = (filePath: string, content?: string): string => {
+  const lang = getLanguageFromFilename(filePath, content);
   if (lang) return SYNTAX_MAP[lang];
   const ext = filePath.split('.').pop()?.toLowerCase();
   if (ext && ext in AUXILIARY_SYNTAX_MAP) return AUXILIARY_SYNTAX_MAP[ext];

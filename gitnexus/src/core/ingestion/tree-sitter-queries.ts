@@ -809,6 +809,33 @@ export const CPP_QUERIES = `
 
 `;
 
+// Objective-C queries - works with tree-sitter-objc
+export const OBJC_QUERIES = `
+; Classes / protocols
+(class_interface (identifier) @name) @definition.class
+(class_implementation (identifier) @name) @definition.class
+(protocol_declaration (identifier) @name) @definition.interface
+
+; Methods
+(method_definition (method_type) . (identifier) @name) @definition.method
+(method_declaration (method_type) . (identifier) @name) @definition.method
+
+; Imports
+(preproc_include path: (_) @import.source) @import
+(module_import (identifier) @import.source) @import
+
+; Message sends
+(message_expression) @call
+
+; Heritage
+(class_interface
+  (identifier) @heritage.class
+  superclass: (identifier) @heritage.extends) @heritage
+(class_implementation
+  (identifier) @heritage.class
+  superclass: (identifier) @heritage.extends) @heritage
+`;
+
 // C# queries - works with tree-sitter-c-sharp
 export const CSHARP_QUERIES = `
 ; Types
@@ -1514,6 +1541,7 @@ export const LANGUAGE_QUERIES: Record<SupportedLanguages, string> = {
   [SupportedLanguages.C]: C_QUERIES,
   [SupportedLanguages.Go]: GO_QUERIES,
   [SupportedLanguages.CPlusPlus]: CPP_QUERIES,
+  [SupportedLanguages.ObjectiveC]: OBJC_QUERIES,
   [SupportedLanguages.CSharp]: CSHARP_QUERIES,
   [SupportedLanguages.Rust]: RUST_QUERIES,
   [SupportedLanguages.PHP]: PHP_QUERIES,

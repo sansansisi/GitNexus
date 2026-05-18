@@ -112,6 +112,8 @@ export const FUNCTION_NODE_TYPES = new Set([
  */
 export const CLASS_CONTAINER_TYPES = new Set([
   'class_declaration',
+  'class_interface',
+  'class_implementation',
   'abstract_class_declaration',
   'interface_declaration',
   'struct_declaration',
@@ -141,6 +143,8 @@ export const CLASS_CONTAINER_TYPES = new Set([
 
 export const CONTAINER_TYPE_TO_LABEL: Record<string, string> = {
   class_declaration: 'Class',
+  class_interface: 'Class',
+  class_implementation: 'Class',
   abstract_class_declaration: 'Class',
   interface_declaration: 'Interface',
   struct_declaration: 'Struct',

@@ -45,6 +45,11 @@ let Kotlin: TreeSitterLanguage | null = null;
 try {
   Kotlin = _require('tree-sitter-kotlin');
 } catch {}
+
+let ObjectiveC: TreeSitterLanguage | null = null;
+try {
+  ObjectiveC = _require('tree-sitter-objc');
+} catch {}
 import { getLanguageFromFilename } from 'gitnexus-shared';
 import {
   FUNCTION_NODE_TYPES,
@@ -319,6 +324,7 @@ const languageMap: Record<string, TreeSitterLanguage> = {
   [SupportedLanguages.Java]: Java,
   [SupportedLanguages.C]: C,
   [SupportedLanguages.CPlusPlus]: CPP,
+  ...(ObjectiveC ? { [SupportedLanguages.ObjectiveC]: ObjectiveC } : {}),
   [SupportedLanguages.CSharp]: CSharp,
   [SupportedLanguages.Go]: Go,
   [SupportedLanguages.Rust]: Rust,
@@ -580,7 +586,7 @@ const findEnclosingFunctionId = (
           filePath,
           provider.resolveEnclosingOwner,
         );
-        const encLang = getLanguageFromFilename(filePath);
+        const encLang = provider.id;
         const standaloneMethodInfo =
           (finalLabel === 'Method' || finalLabel === 'Constructor') &&
           encLang === SupportedLanguages.Go &&
@@ -658,7 +664,7 @@ const findEnclosingFunctionId = (
         let arity2: number | undefined;
         let encTypeTag2 = '';
         if (finalLabel === 'Method' || finalLabel === 'Constructor') {
-          const encLang2 = getLanguageFromFilename(filePath);
+          const encLang2 = provider.id;
           const classNode2 =
             findEnclosingClassNode(sigNode) ?? findClassNodeByQualifiedName(sigNode);
           if (classNode2 && encLang2) {
@@ -757,7 +763,7 @@ const processBatch = (
   // Group by language to minimize setLanguage calls
   const byLanguage = new Map<SupportedLanguages, ParseWorkerInput[]>();
   for (const file of files) {
-    const lang = getLanguageFromFilename(file.path);
+    const lang = getLanguageFromFilename(file.path, file.content);
     if (!lang) continue;
     let list = byLanguage.get(lang);
     if (!list) {
@@ -2037,7 +2043,7 @@ const processFileGroup = (
 
       // Synthesize name for constructors without explicit @name capture (e.g. Swift init)
       if (!nameNode && nodeLabel !== 'Constructor' && !extractedClassSymbol) continue;
-      const nodeName = extractedClassSymbol?.name ?? (nameNode ? nameNode.text : 'init');
+      const rawNodeName = extractedClassSymbol?.name ?? (nameNode ? nameNode.text : 'init');
       const startLine = definitionNode
         ? definitionNode.startPosition.row + lineOffset
         : nameNode
@@ -2059,16 +2065,12 @@ const processFileGroup = (
         : null;
       const enclosingClassId = enclosingClassInfo?.classId ?? null;
 
-      // Qualify method/property IDs with enclosing class name to avoid collisions
-      const qualifiedName = enclosingClassInfo
-        ? `${enclosingClassInfo.className}.${nodeName}`
-        : nodeName;
-
       // Extract method metadata BEFORE generating node ID — parameterCount is needed
       // to disambiguate overloaded methods via #<arity> suffix in the ID.
       let declaredType: string | undefined;
       let methodProps: Record<string, unknown> = {};
       let arityForId: number | undefined; // raw param count for ID, even for variadic
+      let resolvedMethodName: string | undefined;
       let defMethodMap: Map<string, MethodInfo> | undefined;
       let defMethodInfo: MethodInfo | undefined;
       if (nodeLabel === 'Function' || nodeLabel === 'Method' || nodeLabel === 'Constructor') {
@@ -2084,9 +2086,16 @@ const processFileGroup = (
               language,
             });
             const defLine = definitionNode.startPosition.row + 1;
-            const info = methodMap?.get(`${nodeName}:${defLine}`);
+            let info = methodMap?.get(`${rawNodeName}:${defLine}`);
+            if (!info && provider.methodExtractor?.extractFromNode) {
+              info = provider.methodExtractor.extractFromNode(definitionNode, {
+                filePath: file.path,
+                language,
+              });
+            }
             if (info) {
               enrichedByMethodExtractor = true;
+              resolvedMethodName = info.name;
               arityForId = arityForIdFromInfo(info);
               methodProps = buildMethodProps(info);
               defMethodMap = methodMap;
@@ -2107,11 +2116,19 @@ const processFileGroup = (
           });
           if (info) {
             enrichedByMethodExtractor = true;
+            resolvedMethodName = info.name;
             arityForId = arityForIdFromInfo(info);
             methodProps = buildMethodProps(info);
           }
         }
       }
+
+      const nodeName = extractedClassSymbol?.name ?? resolvedMethodName ?? rawNodeName;
+
+      // Qualify method/property IDs with enclosing class name to avoid collisions
+      const qualifiedName = enclosingClassInfo
+        ? `${enclosingClassInfo.className}.${nodeName}`
+        : nodeName;
 
       // Append #<paramCount> to owned callable IDs to disambiguate overloads.
       // Top-level Function IDs stay stable; functions inside an owner may overload.

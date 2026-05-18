@@ -27,6 +27,7 @@ describe('Query compilation smoke tests', () => {
     [SupportedLanguages.Java]: 'Test.java',
     [SupportedLanguages.C]: 'test.c',
     [SupportedLanguages.CPlusPlus]: 'test.cpp',
+    [SupportedLanguages.ObjectiveC]: 'test.m',
     [SupportedLanguages.CSharp]: 'Test.cs',
     [SupportedLanguages.Go]: 'test.go',
     [SupportedLanguages.Rust]: 'test.rs',

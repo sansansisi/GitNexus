@@ -65,6 +65,39 @@ describe('getLanguageFromFilename', () => {
     });
   });
 
+  describe('Objective-C', () => {
+    it.each(['.m', '.mm', '.objc'])('detects %s files', (ext) => {
+      expect(getLanguageFromFilename(`file${ext}`)).toBe(SupportedLanguages.ObjectiveC);
+    });
+
+    it('treats Objective-C headers as ObjC when content matches', () => {
+      expect(
+        getLanguageFromFilename(
+          'Foo.h',
+          '@interface Foo : NSObject\n- (void)join:(id)a with:(id)b;\n@end',
+        ),
+      ).toBe(SupportedLanguages.ObjectiveC);
+    });
+
+    it('keeps plain headers as C++ when no ObjC markers are present', () => {
+      expect(
+        getLanguageFromFilename(
+          'Widget.h',
+          '#pragma once\nclass Widget {\npublic:\n  void render();\n};',
+        ),
+      ).toBe(SupportedLanguages.CPlusPlus);
+    });
+
+    it('falls back to C++ for .mm files with no ObjC markers when content is provided', () => {
+      expect(
+        getLanguageFromFilename(
+          'Algo.mm',
+          '#include <vector>\nvoid run() { std::vector<int> xs; }',
+        ),
+      ).toBe(SupportedLanguages.CPlusPlus);
+    });
+  });
+
   describe('C#', () => {
     it('detects .cs files', () => {
       expect(getLanguageFromFilename('Program.cs')).toBe(SupportedLanguages.CSharp);

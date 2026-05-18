@@ -200,7 +200,7 @@ export const processHeritage = async (
     if (i % 20 === 0) await yieldToEventLoop();
 
     // 1. Check language support
-    const language = getLanguageFromFilename(file.path);
+    const language = getLanguageFromFilename(file.path, file.content);
     if (!language) continue;
     if (!isLanguageAvailable(language)) {
       if (skippedByLang) {
@@ -407,7 +407,7 @@ export async function extractExtractedHeritageFromFiles(
   const out: ExtractedHeritage[] = [];
 
   for (const file of files) {
-    const language = getLanguageFromFilename(file.path);
+    const language = getLanguageFromFilename(file.path, file.content);
     if (!language || !isLanguageAvailable(language)) continue;
 
     const provider = getProvider(language);

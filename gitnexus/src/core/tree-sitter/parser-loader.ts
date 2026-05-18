@@ -86,6 +86,14 @@ const SOURCES: Record<string, GrammarSource> = {
     unavailableNote:
       'C++ parsing requires `tree-sitter-cpp`. Check the install and native binding.',
   },
+  [SupportedLanguages.ObjectiveC]: {
+    load: () => _require('tree-sitter-objc'),
+    optional: true,
+    unavailableNote:
+      'Objective-C parsing disabled: vendored `tree-sitter-objc` (under ' +
+      '`gitnexus/vendor/tree-sitter-objc`) failed to load. ' +
+      'Likely cause: optional dependency install was skipped or the native binding failed to load.',
+  },
   [SupportedLanguages.Go]: {
     load: () => _require('tree-sitter-go'),
     unavailableNote: 'Go parsing requires `tree-sitter-go`. Check the install and native binding.',

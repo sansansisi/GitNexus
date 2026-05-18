@@ -20,6 +20,7 @@ import { dartCallConfig } from '../../src/core/ingestion/call-extractors/configs
 import { phpCallConfig } from '../../src/core/ingestion/call-extractors/configs/php.js';
 import { swiftCallConfig } from '../../src/core/ingestion/call-extractors/configs/swift.js';
 import { goCallConfig } from '../../src/core/ingestion/call-extractors/configs/go.js';
+import { objectiveCCallConfig } from '../../src/core/ingestion/call-extractors/configs/objective-c.js';
 import type { CallExtractionConfig } from '../../src/core/ingestion/call-types.js';
 import type { SyntaxNode } from '../../src/core/ingestion/utils/ast-helpers.js';
 import { SupportedLanguages } from '../../src/config/supported-languages.js';
@@ -84,6 +85,15 @@ function extractCallCaptures(
   return results;
 }
 
+let ObjectiveC: unknown;
+try {
+  ObjectiveC = require('tree-sitter-objc');
+  const testParser = new Parser();
+  testParser.setLanguage(ObjectiveC as Parser.Language);
+} catch {
+  ObjectiveC = null;
+}
+
 // ---------------------------------------------------------------------------
 // Factory construction tests
 // ---------------------------------------------------------------------------
@@ -104,6 +114,7 @@ describe('createCallExtractor', () => {
       dartCallConfig,
       phpCallConfig,
       swiftCallConfig,
+      objectiveCCallConfig,
       goCallConfig,
     ];
     for (const cfg of configs) {
@@ -388,6 +399,60 @@ describe('generic call extraction', () => {
       expect(result).not.toBeNull();
       expect(result!.calledName).toBe('doStuff');
       expect(result!.callForm).toBe('free');
+    });
+  });
+
+  (ObjectiveC ? describe : describe.skip)('Objective-C', () => {
+    const extractor = createCallExtractor(objectiveCCallConfig);
+
+    it('extracts zero-arg message sends', () => {
+      const parser = new Parser();
+      parser.setLanguage(ObjectiveC as Parser.Language);
+      const captures = extractCallCaptures(
+        parser,
+        '@implementation Foo\n- (void)x { [Bar sharedInstance]; }\n@end',
+        SupportedLanguages.ObjectiveC,
+      );
+
+      expect(captures).toHaveLength(1);
+      const site = extractor.extract(captures[0].callNode, captures[0].nameNode);
+      expect(site).toEqual({
+        calledName: 'sharedInstance',
+        callForm: 'member',
+        receiverName: 'Bar',
+        argCount: 0,
+      });
+    });
+
+    it('extracts full selectors and nested receiver chains', () => {
+      const parser = new Parser();
+      parser.setLanguage(ObjectiveC as Parser.Language);
+      const captures = extractCallCaptures(
+        parser,
+        '@implementation Foo\n- (void)x { [[Foo sharedInstance] helper:a second:b]; }\n@end',
+        SupportedLanguages.ObjectiveC,
+      );
+
+      expect(captures).toHaveLength(2);
+      const sites = captures
+        .map((capture) => extractor.extract(capture.callNode, capture.nameNode))
+        .filter((site): site is NonNullable<typeof site> => site !== null);
+      const outer = sites.find((site) => site.calledName === 'helper:second:');
+      const inner = sites.find((site) => site.calledName === 'sharedInstance');
+
+      expect(outer).toEqual({
+        calledName: 'helper:second:',
+        callForm: 'member',
+        receiverName: 'Foo',
+        receiverMixedChain: [{ kind: 'call', name: 'sharedInstance' }],
+        argCount: 2,
+      });
+      expect(inner).toEqual({
+        calledName: 'sharedInstance',
+        callForm: 'member',
+        receiverName: 'Foo',
+        argCount: 0,
+      });
     });
   });
 

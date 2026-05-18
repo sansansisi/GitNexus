@@ -48,13 +48,19 @@ function parseAndExtractMethods(
     }
 
     const defNode = getDefinitionNodeFromCaptures(captureMap);
-    if (!defNode || !nameNode) continue;
+    if (!defNode) continue;
 
     const defType = Object.keys(captureMap).find((k) => k.startsWith('definition.')) || 'unknown';
-    const enclosingClassId = findEnclosingClassId(nameNode, filePath);
+    const extractedName =
+      provider.methodExtractor?.extractFromNode?.(defNode, {
+        filePath,
+        language: lang,
+      })?.name ?? nameNode?.text;
+    if (!extractedName) continue;
+    const enclosingClassId = findEnclosingClassId(nameNode ?? defNode, filePath);
 
     results.push({
-      name: nameNode.text,
+      name: extractedName,
       defType,
       enclosingClassId,
     });
@@ -589,6 +595,33 @@ private:
       (r) => r.name === 'area' && r.enclosingClassId === 'Class:src/shapes.h:Circle',
     );
     expect(circleArea).toBeDefined();
+  });
+});
+
+describe('HAS_METHOD integration — Objective-C selectors', () => {
+  beforeAll(async () => {
+    await loadLanguage(SupportedLanguages.ObjectiveC, 'Foo.m');
+  });
+
+  it('captures full selector names for declarations and implementations', () => {
+    const code = `
+@interface Foo : NSObject
+- (NSString *)join:(NSString *)a with:(NSString *)b;
+@end
+
+@implementation Foo
+- (NSString *)join:(NSString *)a with:(NSString *)b { return a; }
+@end
+`;
+    const results = parseAndExtractMethods(code, SupportedLanguages.ObjectiveC, 'src/Foo.m');
+
+    const headerMethod = results.find(
+      (r) => r.name === 'join:with:' && r.enclosingClassId === 'Class:src/Foo.m:Foo',
+    );
+    expect(headerMethod).toBeDefined();
+
+    const implMethod = results.filter((r) => r.name === 'join:with:');
+    expect(implMethod.length).toBeGreaterThanOrEqual(2);
   });
 });
 

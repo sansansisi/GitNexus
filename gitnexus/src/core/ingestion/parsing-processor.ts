@@ -185,7 +185,7 @@ const processParsingWithWorkers = async (
   // Filter to parseable files only
   const parseableFiles: ParseWorkerInput[] = [];
   for (const file of files) {
-    const lang = getLanguageFromFilename(file.path);
+    const lang = getLanguageFromFilename(file.path, file.content);
     if (lang) parseableFiles.push({ path: file.path, content: file.content });
   }
 
@@ -377,7 +377,7 @@ const processParsingSequential = async (
 
     if (i % 20 === 0) await yieldToEventLoop();
 
-    const language = getLanguageFromFilename(file.path);
+    const language = getLanguageFromFilename(file.path, file.content);
 
     if (!language) continue;
     if (!isLanguageAvailable(language)) {
@@ -504,7 +504,7 @@ const processParsingSequential = async (
       }
       // Synthesize name for constructors without explicit @name capture (e.g. Swift init)
       if (!nameNode && nodeLabel !== 'Constructor' && !extractedClassSymbol) return;
-      const nodeName = extractedClassSymbol?.name ?? (nameNode ? nameNode.text : 'init');
+      const rawNodeName = extractedClassSymbol?.name ?? (nameNode ? nameNode.text : 'init');
 
       const startLine = definitionNodeForRange
         ? definitionNodeForRange.startPosition.row + lineOffset
@@ -527,12 +527,6 @@ const processParsingSequential = async (
         : null;
       const enclosingClassId = enclosingClassInfo?.classId ?? null;
 
-      // Qualify method/property IDs with enclosing class name to avoid collisions
-      // e.g. "Method:animal.dart:Animal.speak" vs "Method:animal.dart:Dog.speak"
-      const qualifiedName = enclosingClassInfo
-        ? `${enclosingClassInfo.className}.${nodeName}`
-        : nodeName;
-
       // Extract method metadata for Function/Method/Constructor nodes BEFORE generating
       // the node ID — parameterCount is needed to disambiguate overloaded methods.
       // Use the per-language MethodExtractor for method metadata (isAbstract, isStatic,
@@ -541,6 +535,7 @@ const processParsingSequential = async (
         nodeLabel === 'Function' || nodeLabel === 'Method' || nodeLabel === 'Constructor';
       let methodProps: Record<string, unknown> = {};
       let arityForId: number | undefined; // raw param count for ID, even for variadic
+      let resolvedMethodName: string | undefined;
       let seqDefMethodInfo: MethodInfo | undefined;
       let seqDefMethods: MethodInfo[] | undefined;
       let seqClassNodeId: number | undefined;
@@ -569,9 +564,18 @@ const processParsingSequential = async (
             }
             if (result?.methods?.length) {
               const defLine = definitionNode.startPosition.row + 1;
-              const info = result.methods.find((m) => m.name === nodeName && m.line === defLine);
+              let info = result.methods.find(
+                (m) => m.name === rawNodeName && m.line === defLine,
+              );
+              if (!info && provider.methodExtractor.extractFromNode) {
+                info = provider.methodExtractor.extractFromNode(definitionNode, {
+                  filePath: file.path,
+                  language,
+                }) ?? undefined;
+              }
               if (info) {
                 enriched = true;
+                resolvedMethodName = info.name;
                 arityForId = arityForIdFromInfo(info);
                 methodProps = buildMethodProps(info);
                 seqDefMethodInfo = info;
@@ -589,12 +593,21 @@ const processParsingSequential = async (
             });
             if (info) {
               enriched = true;
+              resolvedMethodName = info.name;
               arityForId = arityForIdFromInfo(info);
               methodProps = buildMethodProps(info);
             }
           }
         }
       }
+
+      const nodeName = extractedClassSymbol?.name ?? resolvedMethodName ?? rawNodeName;
+
+      // Qualify method/property IDs with enclosing class name to avoid collisions
+      // e.g. "Method:animal.dart:Animal.speak" vs "Method:animal.dart:Dog.speak"
+      const qualifiedName = enclosingClassInfo
+        ? `${enclosingClassInfo.className}.${nodeName}`
+        : nodeName;
 
       // Append #<paramCount> to owned callable IDs to disambiguate overloads.
       // Top-level Function IDs stay stable; functions inside an owner may overload.

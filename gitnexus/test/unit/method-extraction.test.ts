@@ -17,6 +17,7 @@ import { dartMethodConfig } from '../../src/core/ingestion/method-extractors/con
 import { phpMethodConfig } from '../../src/core/ingestion/method-extractors/configs/php.js';
 import { swiftMethodConfig } from '../../src/core/ingestion/method-extractors/configs/swift.js';
 import { goMethodConfig } from '../../src/core/ingestion/method-extractors/configs/go.js';
+import { objectiveCMethodConfig } from '../../src/core/ingestion/method-extractors/configs/objective-c.js';
 import type { MethodExtractorContext } from '../../src/core/ingestion/method-types.js';
 import Parser from 'tree-sitter';
 import Java from 'tree-sitter-java';
@@ -58,6 +59,15 @@ try {
   Swift = null;
 }
 
+let ObjectiveC: unknown;
+try {
+  ObjectiveC = require('tree-sitter-objc');
+  const testParser = new Parser();
+  testParser.setLanguage(ObjectiveC as Parser.Language);
+} catch {
+  ObjectiveC = null;
+}
+
 const parser = new Parser();
 
 const parseJava = (code: string) => {
@@ -86,9 +96,20 @@ const parseCSharp = (code: string) => {
   return parser.parse(code);
 };
 
+const parseObjectiveC = (code: string) => {
+  if (!ObjectiveC) throw new Error('tree-sitter-objc not available');
+  parser.setLanguage(ObjectiveC as Parser.Language);
+  return parser.parse(code);
+};
+
 const csharpCtx: MethodExtractorContext = {
   filePath: 'Test.cs',
   language: SupportedLanguages.CSharp,
+};
+
+const objcCtx: MethodExtractorContext = {
+  filePath: 'Foo.m',
+  language: SupportedLanguages.ObjectiveC,
 };
 
 // ---------------------------------------------------------------------------
@@ -4490,6 +4511,62 @@ class Child {
 });
 
 // ---------------------------------------------------------------------------
+// Objective-C
+// ---------------------------------------------------------------------------
+
+(ObjectiveC ? describe : describe.skip)('Objective-C MethodExtractor', () => {
+  const extractor = createMethodExtractor(objectiveCMethodConfig);
+
+  it('extracts zero-arg instance methods and class methods from @implementation', () => {
+    const tree = parseObjectiveC(`
+      @implementation Foo
+      - (void)noArgs { [self helper]; }
+      + (instancetype)shared { return [Foo new]; }
+      @end
+    `);
+    const implNode = tree.rootNode.firstNamedChild!;
+    const result = extractor.extract(implNode, objcCtx);
+
+    expect(result).not.toBeNull();
+    expect(result!.ownerName).toBe('Foo');
+    expect(result!.methods.map((method) => method.name)).toEqual(['noArgs', 'shared']);
+    expect(result!.methods[0].isStatic).toBe(false);
+    expect(result!.methods[1].isStatic).toBe(true);
+  });
+
+  it('extracts full selector names and typed parameters', () => {
+    const tree = parseObjectiveC(`
+      @implementation Foo
+      - (NSString *)join:(NSString *)a with:(NSString *)b { return a; }
+      @end
+    `);
+    const implNode = tree.rootNode.firstNamedChild!;
+    const result = extractor.extract(implNode, objcCtx);
+
+    expect(result).not.toBeNull();
+    expect(result!.methods).toHaveLength(1);
+    expect(result!.methods[0].name).toBe('join:with:');
+    expect(result!.methods[0].returnType).toBe('NSString *');
+    expect(result!.methods[0].parameters).toEqual([
+      {
+        name: 'a',
+        type: 'NSString *',
+        rawType: 'NSString *',
+        isOptional: false,
+        isVariadic: false,
+      },
+      {
+        name: 'b',
+        type: 'NSString *',
+        rawType: 'NSString *',
+        isOptional: false,
+        isVariadic: false,
+      },
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Go
 // ---------------------------------------------------------------------------
 
@@ -4801,6 +4878,7 @@ describe('createMethodExtractor — staticOwnerTypes guard (U5)', () => {
       dartMethodConfig,
       phpMethodConfig,
       swiftMethodConfig,
+      objectiveCMethodConfig,
       goMethodConfig,
     ];
     for (const cfg of configs) {

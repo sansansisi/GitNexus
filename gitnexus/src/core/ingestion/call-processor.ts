@@ -436,7 +436,7 @@ const findEnclosingFunction = (
         const classInfo2 = findEnclosingClassInfo(current, filePath);
         const qualifiedName = classInfo2 ? `${classInfo2.className}.${funcName}` : funcName;
         // Include #<arity> and ~typeTag suffix to match definition-phase Method/Constructor IDs.
-        const language = getLanguageFromFilename(filePath);
+        const language = provider.id;
         let arity: number | undefined;
         let encTypeTag = '';
         if (
@@ -528,7 +528,7 @@ const findEnclosingFunction = (
           : customResult.funcName;
         // Include #<arity> and ~typeTag suffix to match definition-phase Method/Constructor IDs.
         const sigNode = current.previousSibling ?? current;
-        const language2 = getLanguageFromFilename(filePath);
+        const language2 = provider.id;
         let arity2: number | undefined;
         let encTypeTag2 = '';
         if (
@@ -810,7 +810,7 @@ export const processCalls = async (
     const file = files[i];
     if (i % 20 === 0) await yieldToEventLoop();
 
-    const language = getLanguageFromFilename(file.path);
+    const language = getLanguageFromFilename(file.path, file.content);
     if (!language) continue;
     // Registry-primary gate: scope-based phase owns CALLS for this lang.
     if (isRegistryPrimary(language)) continue;
@@ -3416,7 +3416,7 @@ export const extractFetchCallsFromFiles = async (
   const result: ExtractedFetchCall[] = [];
 
   for (const file of files) {
-    const language = getLanguageFromFilename(file.path);
+    const language = getLanguageFromFilename(file.path, file.content);
     if (!language) continue;
     if (!isLanguageAvailable(language)) continue;
 

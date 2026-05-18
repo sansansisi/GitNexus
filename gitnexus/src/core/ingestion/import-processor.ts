@@ -5,7 +5,7 @@ import { isLanguageAvailable, loadParser, loadLanguage } from '../tree-sitter/pa
 import { getProvider, getProviderForFile, providersWithImplicitWiring } from './languages/index.js';
 import type { LanguageProvider } from './language-provider.js';
 import { generateId } from '../../lib/utils.js';
-import { getLanguageFromFilename } from 'gitnexus-shared';
+import { getLanguageFromFilename, type SupportedLanguages } from 'gitnexus-shared';
 import { isVerboseIngestionEnabled } from './utils/verbose.js';
 import { yieldToEventLoop } from './utils/event-loop.js';
 import { parseSourceSafe } from '../tree-sitter/safe-parse.js';
@@ -104,11 +104,15 @@ export function preprocessImportPath(
 }
 
 /** Create IMPORTS edge helpers that share a resolved-count tracker. */
-function createImportEdgeHelpers(graph: KnowledgeGraph, importMap: ImportMap) {
+function createImportEdgeHelpers(
+  graph: KnowledgeGraph,
+  importMap: ImportMap,
+  languageByFilePath: ReadonlyMap<string, SupportedLanguages>,
+) {
   let totalImportsResolved = 0;
 
   const addImportGraphEdge = (filePath: string, resolvedPath: string) => {
-    const language = getLanguageFromFilename(filePath);
+    const language = languageByFilePath.get(filePath) ?? getLanguageFromFilename(filePath);
     if (language !== null && isRegistryPrimary(language)) return;
     const sourceId = generateId('File', filePath);
     const targetId = generateId('File', resolvedPath);
@@ -274,9 +278,15 @@ export const processImports = async (
     resolveCache,
     configs,
   };
+  const languageByFilePath = new Map<string, SupportedLanguages>();
+  for (const file of files) {
+    const language = getLanguageFromFilename(file.path, file.content);
+    if (language) languageByFilePath.set(file.path, language);
+  }
   const { addImportEdge, addImportGraphEdge, getResolvedCount } = createImportEdgeHelpers(
     graph,
     importMap,
+    languageByFilePath,
   );
 
   for (let i = 0; i < files.length; i++) {
@@ -285,7 +295,7 @@ export const processImports = async (
     if (i % 20 === 0) await yieldToEventLoop();
 
     // 1. Check language support first
-    const language = getLanguageFromFilename(file.path);
+    const language = getLanguageFromFilename(file.path, file.content);
     if (!language) continue;
     if (!isLanguageAvailable(language)) {
       if (skippedByLang) {
@@ -453,6 +463,7 @@ export const processImportsFromExtracted = async (
   const { addImportEdge, addImportGraphEdge, getResolvedCount } = createImportEdgeHelpers(
     graph,
     importMap,
+    new Map(),
   );
 
   // Group by file for progress reporting (users see file count, not import count)

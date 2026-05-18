@@ -9,6 +9,7 @@ export const CALL_EXPRESSION_TYPES = new Set([
   'nullsafe_member_call_expression', // PHP ?.
   'call', // Python/Ruby
   'invocation_expression', // C#
+  'message_expression', // Objective-C
 ]);
 
 /**
@@ -23,6 +24,15 @@ export const MAX_CHAIN_DEPTH = 3;
  */
 export const countCallArguments = (callNode: SyntaxNode | null | undefined): number | undefined => {
   if (!callNode) return undefined;
+
+  if (callNode.type === 'message_expression') {
+    let count = 0;
+    for (let i = 0; i < callNode.childCount; i++) {
+      const child = callNode.child(i);
+      if (child?.text === ':') count += 1;
+    }
+    return count;
+  }
 
   // Direct field or direct child (most languages)
   let argsNode: SyntaxNode | null | undefined =
@@ -94,6 +104,23 @@ const SCOPED_CALL_NODE_TYPES = new Set([
 
 type CallForm = 'free' | 'member' | 'constructor';
 
+const extractObjectiveCSelector = (callNode: SyntaxNode): string | undefined => {
+  const receiver = callNode.childForFieldName?.('receiver');
+  let selector = '';
+  for (let i = 0; i < callNode.childCount; i++) {
+    const child = callNode.child(i);
+    if (!child || child === receiver) continue;
+    if (!child.isNamed || child.type !== 'identifier') continue;
+    const next = callNode.child(i + 1);
+    if (next?.text === ':') {
+      selector += `${child.text}:`;
+    } else if (selector.length === 0) {
+      selector = child.text;
+    }
+  }
+  return selector || undefined;
+};
+
 /**
  * Infer whether a captured call site is a free call, member call, or constructor.
  * Returns undefined if the form cannot be determined.
@@ -105,6 +132,10 @@ export const inferCallForm = (callNode: SyntaxNode, nameNode: SyntaxNode): CallF
   // 1. Constructor: callNode itself is a constructor invocation (Kotlin)
   if (CONSTRUCTOR_CALL_NODE_TYPES.has(callNode.type)) {
     return 'constructor';
+  }
+
+  if (callNode.type === 'message_expression') {
+    return 'member';
   }
 
   // 2. Member call: nameNode's parent is a member-access wrapper
@@ -205,6 +236,14 @@ export const extractReceiverName = (nameNode: SyntaxNode): string | undefined =>
     receiver = parent.childForFieldName('receiver');
   }
 
+  if (!receiver && parent.type === 'message_expression') {
+    receiver = parent.childForFieldName('receiver');
+  }
+
+  if (!receiver && parent.type === 'message_expression') {
+    receiver = parent.childForFieldName('receiver');
+  }
+
   // PHP scoped_call_expression (parent::method(), self::method()):
   // nameNode's direct parent IS the scoped_call_expression (name is a direct child)
   if (
@@ -262,6 +301,11 @@ export const extractReceiverName = (nameNode: SyntaxNode): string | undefined =>
   if (receiver.type === 'call') {
     const func = receiver.childForFieldName('function');
     if (func?.text === 'super') return 'super';
+  }
+
+  if (receiver.type === 'message_expression') {
+    const nestedReceiver = receiver.childForFieldName('receiver');
+    if (nestedReceiver?.type === 'super') return 'super';
   }
 
   return undefined;
@@ -393,6 +437,10 @@ export function extractCallChain(
       // member_expression / attribute: last named child is the method identifier
       methodName = funcNode.lastNamedChild?.text ?? funcNode.text;
     }
+    if (!funcNode && current.type === 'message_expression') {
+      methodName = extractObjectiveCSelector(current);
+      innerReceiver = current.childForFieldName?.('receiver') ?? null;
+    }
     // Kotlin/Swift: call_expression exposes callee as firstNamedChild, not a field.
     // navigation_expression: method name is in navigation_suffix → simple_identifier.
     if (!funcNode && current.type === 'call_expression') {
@@ -438,6 +486,9 @@ export function extractCallChain(
     // Ruby `call` node: receiver field is on the call node itself
     if (!innerReceiver && current.type === 'call') {
       innerReceiver = current.childForFieldName?.('receiver');
+    }
+    if (!innerReceiver && current.type === 'message_expression') {
+      innerReceiver = current.childForFieldName?.('receiver') ?? null;
     }
 
     if (!innerReceiver) break;
@@ -488,6 +539,10 @@ export function extractMixedChain(
       if (funcNode) {
         methodName = funcNode.lastNamedChild?.text ?? funcNode.text;
       }
+      if (!funcNode && current.type === 'message_expression') {
+        methodName = extractObjectiveCSelector(current);
+        innerReceiver = current.childForFieldName?.('receiver') ?? null;
+      }
       // Kotlin/Swift: call_expression → navigation_expression
       if (!funcNode && current.type === 'call_expression') {
         const callee = current.firstNamedChild;
@@ -528,6 +583,9 @@ export function extractMixedChain(
         innerReceiver = current.childForFieldName?.('object') ?? null;
       }
       if (!innerReceiver && current.type === 'call') {
+        innerReceiver = current.childForFieldName?.('receiver') ?? null;
+      }
+      if (!innerReceiver && current.type === 'message_expression') {
         innerReceiver = current.childForFieldName?.('receiver') ?? null;
       }
       if (!innerReceiver) break;
