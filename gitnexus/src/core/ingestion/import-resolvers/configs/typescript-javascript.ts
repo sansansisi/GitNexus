@@ -19,17 +19,17 @@ export const javascriptImportConfig: ImportResolutionConfig = {
   strategies: [createStandardStrategy(SupportedLanguages.JavaScript)],
 };
 
-const resolveArkTsImport = (
+export function resolveArkTsTarget(
   rawImportPath: string,
   filePath: string,
-  resolveCtx: ResolveCtx,
-): ImportResult => {
+  allFilePaths: ReadonlySet<string>,
+  resolveCache: Map<string, string | null> = new Map(),
+): string | null {
   if (!rawImportPath.startsWith('.')) return null;
 
   const cacheKey = `arkts:${filePath}::${rawImportPath}`;
-  if (resolveCtx.resolveCache.has(cacheKey)) {
-    const cached = resolveCtx.resolveCache.get(cacheKey);
-    return cached ? { kind: 'files', files: [cached] } : null;
+  if (resolveCache.has(cacheKey)) {
+    return resolveCache.get(cacheKey) ?? null;
   }
 
   const basePath = path.posix.normalize(path.posix.join(path.posix.dirname(filePath), rawImportPath));
@@ -37,8 +37,22 @@ const resolveArkTsImport = (
     ? [basePath]
     : [`${basePath}.ets`, `${basePath}/index.ets`];
 
-  const resolvedPath = candidates.find((candidate) => resolveCtx.allFilePaths.has(candidate)) ?? null;
-  resolveCtx.resolveCache.set(cacheKey, resolvedPath);
+  const resolvedPath = candidates.find((candidate) => allFilePaths.has(candidate)) ?? null;
+  resolveCache.set(cacheKey, resolvedPath);
+  return resolvedPath;
+}
+
+const resolveArkTsImport = (
+  rawImportPath: string,
+  filePath: string,
+  resolveCtx: ResolveCtx,
+): ImportResult => {
+  const resolvedPath = resolveArkTsTarget(
+    rawImportPath,
+    filePath,
+    resolveCtx.allFilePaths,
+    resolveCtx.resolveCache,
+  );
   return resolvedPath ? { kind: 'files', files: [resolvedPath] } : null;
 };
 
