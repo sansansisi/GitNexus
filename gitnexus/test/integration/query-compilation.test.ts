@@ -22,6 +22,7 @@ describe('Query compilation smoke tests', () => {
 
   const languageFiles: Record<string, string> = {
     [SupportedLanguages.TypeScript]: 'test.ts',
+    [SupportedLanguages.ArkTS]: 'test.ets',
     [SupportedLanguages.JavaScript]: 'test.js',
     [SupportedLanguages.Python]: 'test.py',
     [SupportedLanguages.Java]: 'Test.java',

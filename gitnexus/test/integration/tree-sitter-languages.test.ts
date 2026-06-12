@@ -72,6 +72,22 @@ describe('Tree-sitter multi-language parsing', () => {
     });
   });
 
+  describe('ArkTS', () => {
+    it('parses .ets files using the isolated ArkTS provider', async () => {
+      await loadLanguage(SupportedLanguages.ArkTS, 'Index.ets');
+      const provider = getProvider(SupportedLanguages.ArkTS);
+      const content = `@Entry\n@Component\nstruct Index {\n  build() {\n    Column() {\n      Text('Hello')\n    }\n  }\n}\nexport function greet(name: string): string {\n  return name;\n}`;
+      const { matches } = parseAndQuery(parser, content, provider.treeSitterQueries);
+      const defs = extractDefinitions(matches);
+      const names = defs.map((d) => d.name);
+
+      expect(getLanguageFromFilename('Index.ets')).toBe(SupportedLanguages.ArkTS);
+      expect(provider.id).toBe(SupportedLanguages.ArkTS);
+      expect(names).toContain('Index');
+      expect(names).toContain('greet');
+    });
+  });
+
   describe('JavaScript', () => {
     it('parses class and function declarations', async () => {
       await loadLanguage(SupportedLanguages.JavaScript);

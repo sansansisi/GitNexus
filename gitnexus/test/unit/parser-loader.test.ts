@@ -22,6 +22,10 @@ describe('parser-loader', () => {
       await expect(loadLanguage(SupportedLanguages.TypeScript)).resolves.not.toThrow();
     });
 
+    it('loads ArkTS language', async () => {
+      await expect(loadLanguage(SupportedLanguages.ArkTS, 'Entry.ets')).resolves.not.toThrow();
+    });
+
     it('loads JavaScript language', async () => {
       await expect(loadLanguage(SupportedLanguages.JavaScript)).resolves.not.toThrow();
     });

@@ -12,6 +12,7 @@ import { SupportedLanguages } from 'gitnexus-shared';
 import type { LanguageProvider } from '../language-provider.js';
 
 import { typescriptProvider, javascriptProvider } from './typescript.js';
+import { arktsProvider } from './arkts.js';
 import { pythonProvider } from './python.js';
 import { javaProvider } from './java.js';
 import { kotlinProvider } from './kotlin.js';
@@ -30,6 +31,7 @@ import { cobolProvider } from './cobol.js';
 export const providers = {
   [SupportedLanguages.JavaScript]: javascriptProvider,
   [SupportedLanguages.TypeScript]: typescriptProvider,
+  [SupportedLanguages.ArkTS]: arktsProvider,
   [SupportedLanguages.Python]: pythonProvider,
   [SupportedLanguages.Java]: javaProvider,
   [SupportedLanguages.Kotlin]: kotlinProvider,

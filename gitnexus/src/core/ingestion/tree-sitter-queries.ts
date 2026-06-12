@@ -262,6 +262,18 @@ export const TYPESCRIPT_QUERIES = `
     (string (string_fragment) @express_route.path))) @express_route
 `;
 
+const ARKTS_STRUCT_QUERIES = `
+; ArkTS struct declarations are parsed by tree-sitter-typescript as an ERROR
+; node today. Keep this ArkTS-only so TypeScript/JavaScript/Vue queries stay unchanged.
+(ERROR
+  (decorator)*
+  (identifier) @arkts.struct.keyword
+  (identifier) @name
+  (#eq? @arkts.struct.keyword "struct")) @definition.class
+`;
+
+export const ARKTS_QUERIES = `${TYPESCRIPT_QUERIES}\n${ARKTS_STRUCT_QUERIES}`;
+
 // JavaScript queries - works with tree-sitter-javascript
 export const JAVASCRIPT_QUERIES = `
 (class_declaration
@@ -1535,6 +1547,7 @@ import { SupportedLanguages } from 'gitnexus-shared';
 
 export const LANGUAGE_QUERIES: Record<SupportedLanguages, string> = {
   [SupportedLanguages.TypeScript]: TYPESCRIPT_QUERIES,
+  [SupportedLanguages.ArkTS]: ARKTS_QUERIES,
   [SupportedLanguages.JavaScript]: JAVASCRIPT_QUERIES,
   [SupportedLanguages.Python]: PYTHON_QUERIES,
   [SupportedLanguages.Java]: JAVA_QUERIES,

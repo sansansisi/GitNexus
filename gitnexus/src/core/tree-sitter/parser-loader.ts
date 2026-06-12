@@ -56,6 +56,12 @@ const SOURCES: Record<string, GrammarSource> = {
       'TypeScript parsing requires `tree-sitter-typescript`. ' +
       'Check that the package and its native binding installed cleanly (`npm ci`).',
   },
+  [SupportedLanguages.ArkTS]: {
+    load: () => _require('tree-sitter-typescript').typescript,
+    unavailableNote:
+      'ArkTS parsing currently reuses `tree-sitter-typescript`. ' +
+      'Check that the package and its native binding installed cleanly (`npm ci`).',
+  },
   [`${SupportedLanguages.TypeScript}:tsx`]: {
     load: () => _require('tree-sitter-typescript').tsx,
     unavailableNote:

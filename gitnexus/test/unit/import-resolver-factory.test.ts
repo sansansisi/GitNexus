@@ -38,6 +38,7 @@ import {
   typescriptImportConfig,
   javascriptImportConfig,
   vueImportConfig,
+  arktsImportConfig,
 } from '../../src/core/ingestion/import-resolvers/configs/typescript-javascript.js';
 import {
   cImportConfig,
@@ -443,6 +444,30 @@ describe('rubyRequireStrategy', () => {
   });
 });
 
+describe('arktsImportConfig', () => {
+  it('resolves only .ets relative imports through the ArkTS resolver', () => {
+    const files = ['entry/src/main/ets/pages/Index.ets', 'entry/src/main/ets/pages/Widget.ets'];
+    const ctx = makeCtx(files);
+    const resolver = createImportResolver(arktsImportConfig);
+
+    expect(resolver('./Widget', 'entry/src/main/ets/pages/Index.ets', ctx)).toEqual({
+      kind: 'files',
+      files: ['entry/src/main/ets/pages/Widget.ets'],
+    });
+    expect(resolver('./Widget.ets', 'entry/src/main/ets/pages/Index.ets', ctx)).toEqual({
+      kind: 'files',
+      files: ['entry/src/main/ets/pages/Widget.ets'],
+    });
+  });
+
+  it('does not expand TypeScript relative imports to .ets files', () => {
+    const ctx = makeCtx(['src/Widget.ets']);
+    const resolver = createImportResolver(typescriptImportConfig);
+
+    expect(resolver('./Widget', 'src/index.ts', ctx)).toBeNull();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Per-language configs — all construct cleanly
 // ---------------------------------------------------------------------------
@@ -452,6 +477,7 @@ describe('per-language import configs', () => {
     { name: 'TypeScript', config: typescriptImportConfig },
     { name: 'JavaScript', config: javascriptImportConfig },
     { name: 'Vue', config: vueImportConfig },
+    { name: 'ArkTS', config: arktsImportConfig },
     { name: 'C', config: cImportConfig },
     { name: 'C++', config: cppImportConfig },
     { name: 'Go', config: goImportConfig },

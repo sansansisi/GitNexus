@@ -7,6 +7,7 @@
 export enum SupportedLanguages {
   JavaScript = 'javascript',
   TypeScript = 'typescript',
+  ArkTS = 'arkts',
   Python = 'python',
   Java = 'java',
   C = 'c',

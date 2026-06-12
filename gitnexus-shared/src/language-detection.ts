@@ -29,6 +29,7 @@ const RUBY_EXTENSIONLESS_FILES = new Set([
 const EXTENSION_MAP: Record<SupportedLanguages, readonly string[]> = {
   [SupportedLanguages.JavaScript]: ['.js', '.jsx', '.mjs', '.cjs'],
   [SupportedLanguages.TypeScript]: ['.ts', '.tsx', '.mts', '.cts'],
+  [SupportedLanguages.ArkTS]: ['.ets'],
   [SupportedLanguages.Python]: ['.py'],
   [SupportedLanguages.Java]: ['.java'],
   [SupportedLanguages.C]: ['.c'],
@@ -115,6 +116,7 @@ export const getLanguageFromFilename = (
 const SYNTAX_MAP: Record<SupportedLanguages, string> = {
   [SupportedLanguages.JavaScript]: 'javascript',
   [SupportedLanguages.TypeScript]: 'typescript',
+  [SupportedLanguages.ArkTS]: 'typescript',
   [SupportedLanguages.Python]: 'python',
   [SupportedLanguages.Java]: 'java',
   [SupportedLanguages.C]: 'c',

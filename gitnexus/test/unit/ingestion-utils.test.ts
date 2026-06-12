@@ -31,6 +31,15 @@ describe('getLanguageFromFilename', () => {
     });
   });
 
+  describe('ArkTS', () => {
+    it('detects .ets files as ArkTS without changing TypeScript detection', () => {
+      expect(getLanguageFromFilename('entry/src/main/ets/pages/Index.ets')).toBe(
+        SupportedLanguages.ArkTS,
+      );
+      expect(getLanguageFromFilename('index.ts')).toBe(SupportedLanguages.TypeScript);
+    });
+  });
+
   describe('JavaScript', () => {
     it('detects .js files', () => {
       expect(getLanguageFromFilename('index.js')).toBe(SupportedLanguages.JavaScript);

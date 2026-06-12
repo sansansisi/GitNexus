@@ -9,7 +9,8 @@
  * Initial classification (locked in Ring 1 #910):
  *   - production: javascript, typescript, python, java, c, cpp, csharp, go,
  *                 ruby, rust, php, kotlin, swift, dart
- *   - experimental: vue (embedded-language / SFC complexity),
+ *   - experimental: arkts (reuses TypeScript grammar while ArkTS-specific
+ *                   fixtures mature), vue (embedded-language / SFC complexity),
  *                   cobol (regex-provider path)
  *   - quarantined: (none)
  */
@@ -27,6 +28,7 @@ export const LanguageClassifications: Readonly<Record<SupportedLanguages, Langua
   {
     [SupportedLanguages.JavaScript]: 'production',
     [SupportedLanguages.TypeScript]: 'production',
+    [SupportedLanguages.ArkTS]: 'experimental',
     [SupportedLanguages.Python]: 'production',
     [SupportedLanguages.Java]: 'production',
     [SupportedLanguages.C]: 'production',
